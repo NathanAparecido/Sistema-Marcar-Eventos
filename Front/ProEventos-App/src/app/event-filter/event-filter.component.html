@@ -1,0 +1,209 @@
+<div class="event-filter-container py-5">
+  <div class="container-fluid">
+    <!-- Cabeçalho -->
+    <!--<div class="mb-5"> -->
+     <!-- <h1 class="display-5 fw-bold text-primary mb-2">Consultar Eventos</h1> -->
+      <!-- <p class="lead text-muted">Busque e filtre eventos no banco de dados</p>  -->
+    <!--</div>  -->
+    <div class="container">
+    <!-- Mensagem de Sucesso -->
+    <div *ngIf="successMessage" class="alert alert-success alert-dismissible fade show" role="alert">
+      <strong>✅ Sucesso!</strong> {{ successMessage }}
+      <button type="button" class="btn-close" (click)="successMessage = ''" aria-label="Close"></button>
+    </div>
+
+    <!-- Container Principal - Dois Lados -->
+    <div class="row g-4">
+
+      <!-- LADO ESQUERDO - FILTROS -->
+      <div class="col-lg-4">
+        <!-- Card de Filtros -->
+        <div class="card shadow-lg border-0 sticky-top" style="top: 20px;">
+          <div class="card-header bg-primary text-white py-4 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">🔍 Filtros de Busca</h5>
+            <button type="button" class="btn btn-light btn-sm" (click)="openModal()">
+              <strong>➕ Novo</strong>
+            </button>
+          </div>
+          <div class="card-body p-4">
+            <form (ngSubmit)="search()" class="row g-3">
+              <div class="col-12">
+                <label class="form-label fw-semibold">Buscar por título ou descrição</label>
+                <input
+                  [(ngModel)]="q"
+                  name="q"
+                  class="form-control form-control-lg"
+                  placeholder="Digite para buscar..."
+                />
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Data inicial</label>
+                <input [(ngModel)]="from" name="from" type="date" class="form-control form-control-lg" />
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Data final</label>
+                <input [(ngModel)]="to" name="to" type="date" class="form-control form-control-lg" />
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Categoria</label>
+                <input
+                  [(ngModel)]="category"
+                  name="category"
+                  class="form-control form-control-lg"
+                  placeholder="Ex: Conferência"
+                />
+              </div>
+              <div class="col-12 d-grid gap-2">
+                <button type="button" class="btn btn-lg btn-primary" (click)="search()">
+                  <strong>🔎 Pesquisar</strong>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-lg btn-outline-secondary"
+                  (click)="limpar()"
+                >
+                  Limpar Filtros
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- LADO DIREITO - RESULTADOS -->
+      <div class="col-lg-8">
+      <!-- Loading -->
+      <div *ngIf="loading" class="text-center py-5">
+        <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem" role="status">
+          <span class="visually-hidden">Carregando...</span>
+        </div>
+        <p class="text-muted">Buscando eventos...</p>
+      </div>
+
+      <!-- Erro -->
+      <div *ngIf="error" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <strong>⚠️ Erro!</strong> {{ error }}
+        <button type="button" class="btn-close" (click)="error = ''" aria-label="Close"></button>
+      </div>
+
+      <!-- Resultados encontrados -->
+      <div *ngIf="!loading && results?.length">
+        <div class="alert alert-info" role="alert">
+          <strong>{{ results.length }}</strong> evento(s) encontrado(s)
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6 col-lg-4" *ngFor="let ev of paginatedResults; let i = index">
+            <div class="card h-100 shadow-sm border-0 transition-card hover-effect">
+              <div class="card-header bg-light border-bottom-0 py-3">
+                <span class="badge bg-primary">{{ ev.lote || 'Sem lote' }}</span>
+              </div>
+              <div class="card-body">
+                <h5 class="card-title text-dark fw-bold">{{ ev.tema }}</h5>
+                <div class="card-text text-muted">
+                  <div class="mb-2" *ngIf="ev.local">
+                    <strong>📍 Local:</strong> {{ ev.local }}
+                  </div>
+                  <div class="mb-2" *ngIf="ev.qtdPessoas">
+                    <strong>👥 Pessoas:</strong> {{ ev.qtdPessoas }}
+                  </div>
+                  <div class="mb-2" *ngIf="ev.dataEvento">
+                    <strong>📅 Data:</strong> {{ ev.dataEvento }}
+                  </div>
+                </div>
+                <div *ngIf="ev.imagemURL" class="mt-3">
+                  <img [src]="ev.imagemURL" alt="{{ ev.tema }}" class="img-fluid rounded" style="max-height: 150px; object-fit: cover;">
+                </div>
+                <div *ngIf="!ev.imagemURL && !ev.tema" class="alert alert-warning mt-2">
+                  ⚠️ Evento sem dados
+                </div>
+              </div>
+              <div class="card-footer bg-light border-top-0 d-flex gap-2">
+                <small class="text-muted flex-grow-1">ID: {{ ev.id }}</small>
+                <button class="btn btn-sm btn-warning" (click)="openEditModal(ev)">
+                  ✏️ Editar
+                </button>
+                <button class="btn btn-sm btn-danger" (click)="deleteEvent(ev.id)">
+                  🗑️ Excluir
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paginação -->
+        <nav class="mt-5" *ngIf="totalPages > 1" aria-label="Paginação de resultados">
+          <ul class="pagination justify-content-center">
+            <li class="page-item" [class.disabled]="currentPage === 1">
+              <button class="page-link" (click)="previousPage()" [disabled]="currentPage === 1">
+                ← Anterior
+              </button>
+            </li>
+            <li class="page-item active">
+              <span class="page-link">
+                Página {{ currentPage }} de {{ totalPages }}
+              </span>
+            </li>
+            <li class="page-item" [class.disabled]="currentPage === totalPages">
+              <button class="page-link" (click)="nextPage()" [disabled]="currentPage === totalPages">
+                Próxima →
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+      <!-- Sem resultados -->
+      <div *ngIf="!loading && !results?.length && !error" class="text-center py-5">
+        <div style="font-size: 4rem; color: #ccc" class="mb-3">📭</div>
+        <h5 class="text-muted mb-2">Nenhum evento encontrado</h5>
+        <p class="text-muted">Tente ajustar seus filtros de busca</p>
+      </div>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <!-- Modal Cadastrar Evento -->
+  <div class="modal-overlay" *ngIf="showModal" (click)="closeModal()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h5 class="modal-title">{{ isEditing ? '✏️ Editar Evento' : '➕ Novo Evento' }}</h5>
+        <button type="button" class="btn-close" (click)="closeModal()"></button>
+      </div>
+      <div class="modal-body">
+        <form class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold">Tema *</label>
+            <input [(ngModel)]="newEvent.tema" name="tema" class="form-control" placeholder="Nome do evento" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Local</label>
+            <input [(ngModel)]="newEvent.local" name="local" class="form-control" placeholder="Ex: São Paulo, SP" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Data do Evento *</label>
+            <input [(ngModel)]="newEvent.dataEvento" name="dataEvento" type="date" class="form-control" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Qtd de Pessoas</label>
+            <input [(ngModel)]="newEvent.qtdPessoas" name="qtdPessoas" type="number" class="form-control" placeholder="0" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Lote</label>
+            <input [(ngModel)]="newEvent.lote" name="lote" class="form-control" placeholder="Ex: Lote 1" />
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">URL da Imagem</label>
+            <input [(ngModel)]="newEvent.imagemURL" name="imagemURL" class="form-control" placeholder="https://exemplo.com/imagem.jpg" />
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" (click)="createEvent()" [disabled]="loading">
+          {{ loading ? 'Processando...' : (isEditing ? 'Atualizar Evento' : 'Criar Evento') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
